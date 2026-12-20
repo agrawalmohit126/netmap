@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>NetMap - Network Speed & Signal Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/css/style.css?v=1">
+</head>
+<body>
+
+  <header class="topbar">
+    <h1>📶 NetMap <small>Nanded</small></h1>
+    <span id="count-badge" class="badge">0 readings</span>
+  </header>
+
+  <main id="main">
+
+    <!-- ===================== MAP TAB ===================== -->
+    <section id="tab-map" class="tab active">
+      <div class="filters">
+        <div class="chip-row" id="op-chips">
+          <button class="chip active" data-op="all">All</button>
+          <button class="chip" data-op="Jio">Jio</button>
+          <button class="chip" data-op="Airtel">Airtel</button>
+          <button class="chip" data-op="Vi">Vi</button>
+          <button class="chip" data-op="BSNL">BSNL</button>
+        </div>
+        <div class="chip-row" id="time-chips">
+          <button class="chip active" data-time="all">Any time</button>
+          <button class="chip" data-time="morning">🌅 Morning</button>
+          <button class="chip" data-time="afternoon">☀️ Afternoon</button>
+          <button class="chip" data-time="evening">🌆 Evening</button>
+          <button class="chip" data-time="night">🌙 Night</button>
+        </div>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="legend">
+        <div><i style="background:#22c55e"></i> Fast ≥ 25 Mbps</div>
+        <div><i style="background:#eab308"></i> Average 5–25</div>
+        <div><i style="background:#ef4444"></i> Dead zone &lt; 5</div>
+      </div>
+
+      <div class="map-controls">
+        <button class="fab" id="btn-best" title="Best operator here">🏆</button>
+        <button class="fab" id="btn-mode" title="Switch heatmap / points">🔥</button>
+        <button class="fab" id="btn-locate" title="My location">📍</button>
+      </div>
+
+      <div id="best-sheet" class="sheet hidden">
+        <button class="sheet-close" id="best-close">✕</button>
+        <div id="best-body"></div>
+      </div>
+    </section>
+
+    <!-- ===================== SPEED TEST TAB ===================== -->
+    <section id="tab-test" class="tab">
+      <div class="card">
+        <h2>⚡ Speed Test</h2>
+        <p class="muted">Measures ping, download and upload using this server. Keep the screen on until it finishes (about 20 seconds).</p>
+        <div class="metrics">
+          <div class="metric"><div class="label">Ping</div><div class="val" id="t-ping">–</div><div class="unit">ms</div></div>
+          <div class="metric"><div class="label">Download</div><div class="val" id="t-down">–</div><div class="unit">Mbps</div></div>
+          <div class="metric"><div class="label">Upload</div><div class="val" id="t-up">–</div><div class="unit">Mbps</div></div>
+        </div>
+        <div class="progress"><div id="t-progress"></div></div>
+        <p id="t-status" class="status">Tap Start to begin.</p>
+        <button class="btn btn-primary" id="btn-start">▶ Start Test</button>
+        <button class="btn btn-green hidden" id="btn-use">➕ Use these results in a report</button>
+      </div>
+      <div class="card note">
+        <b>Good to know:</b> the test runs against the server that hosts this app. If the server is your laptop on the same Wi-Fi, you are measuring the phone-to-laptop link. Host it on the internet for true internet speed, or type the values in the Report tab manually.
+      </div>
+    </section>
+
+    <!-- ===================== REPORT TAB ===================== -->
+    <section id="tab-report" class="tab">
+      <form id="report-form" class="card" novalidate>
+        <h2>➕ Submit a Report</h2>
+
+        <label for="f-operator">Operator</label>
+        <select id="f-operator">
+          <option>Jio</option><option>Airtel</option><option>Vi</option><option>BSNL</option>
+        </select>
+
+        <label for="f-network">Network type</label>
+        <select id="f-network">
+          <option>4G</option><option>5G</option><option>Wi-Fi</option>
+        </select>
+
+        <div class="grid3">
+          <div><label for="f-down">Download (Mbps)</label><input id="f-down" type="number" step="any" min="0" inputmode="decimal" placeholder="25.5"></div>
+          <div><label for="f-up">Upload (Mbps)</label><input id="f-up" type="number" step="any" min="0" inputmode="decimal" placeholder="8.2"></div>
+          <div><label for="f-ping">Ping (ms)</label><input id="f-ping" type="number" step="any" min="1" inputmode="decimal" placeholder="40"></div>
+        </div>
+
+        <label for="f-signal">Signal strength (dBm, optional)</label>
+        <input id="f-signal" type="number" step="1" inputmode="numeric" placeholder="-85  (−70 great, −110 weak)">
+
+        <label>Location</label>
+        <button type="button" class="btn btn-ghost" id="btn-gps">📍 Detect my GPS location</button>
+        <p class="muted small">GPS blocked? Tap the map below to drop a pin (drag it to adjust).</p>
+        <div id="picker-map"></div>
+        <div class="grid2">
+          <div><label for="f-lat">Latitude</label><input id="f-lat" type="number" step="any" inputmode="decimal" placeholder="19.1383"></div>
+          <div><label for="f-lng">Longitude</label><input id="f-lng" type="number" step="any" inputmode="decimal" placeholder="77.3210"></div>
+        </div>
+
+        <p id="form-msg" class="form-msg hidden"></p>
+        <button type="submit" class="btn btn-primary" id="btn-submit">✅ Submit Report</button>
+      </form>
+    </section>
+
+    <!-- ===================== STATS TAB ===================== -->
+    <section id="tab-stats" class="tab">
+      <div class="card">
+        <h2>📊 Overview</h2>
+        <div class="metrics" id="st-overview"></div>
+      </div>
+      <div class="card">
+        <h2>Operator-wise average speed</h2>
+        <div id="st-operators"></div>
+      </div>
+      <div class="card">
+        <h2>Best operator by area</h2>
+        <div class="table-wrap"><table id="st-areas"></table></div>
+      </div>
+      <div class="card">
+        <h2>Average download by time of day</h2>
+        <div class="table-wrap"><table id="st-time"></table></div>
+      </div>
+      <div class="card">
+        <h2>⬇ Reports</h2>
+        <a class="btn btn-ghost link-btn" href="/api/report/summary.csv">Summary report (CSV)</a>
+        <a class="btn btn-ghost link-btn" href="/api/report/readings.csv">All valid readings (CSV)</a>
+      </div>
+    </section>
+
+    <!-- ===================== ADMIN TAB ===================== -->
+    <section id="tab-admin" class="tab">
+      <div id="admin-login" class="card">
+        <h2>🛠 Admin Login</h2>
+        <label for="admin-pin">Admin PIN</label>
+        <input id="admin-pin" type="password" placeholder="Enter admin PIN" autocomplete="off">
+        <button class="btn btn-primary" id="btn-admin-login">Login</button>
+        <p class="muted small">Default PIN: admin123 (change it with the ADMIN_KEY environment variable).</p>
+      </div>
+
+      <div id="admin-panel" class="hidden">
+        <div class="card">
+          <h2>🛠 Validate Entries</h2>
+          <button class="btn btn-primary" id="btn-autoclean">🧹 Auto-clean outliers & duplicates</button>
+          <label for="admin-filter">Show</label>
+          <select id="admin-filter">
+            <option value="all">All (latest 100)</option>
+            <option value="valid">Valid only</option>
+            <option value="flagged">Flagged only</option>
+          </select>
+          <button class="btn btn-ghost" id="btn-admin-logout">Logout</button>
+        </div>
+        <div id="admin-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="map"><span>🗺️</span>Map</button>
+    <button class="nav-btn" data-tab="test"><span>⚡</span>Test</button>
+    <button class="nav-btn" data-tab="report"><span>➕</span>Report</button>
+    <button class="nav-btn" data-tab="stats"><span>📊</span>Stats</button>
+    <button class="nav-btn" data-tab="admin"><span>🛠️</span>Admin</button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="/static/js/app.js?v=1"></script>
+</body>
+</html>
